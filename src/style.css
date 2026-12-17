@@ -2,3 +2,23 @@
 .topnav{height:56px;display:flex;align-items:center;gap:12px;padding:0 20px;background:#111824;border-bottom:1px solid #33445c}.topnav strong{margin-right:auto}.topnav button,.gamehud button{background:#344b6a;border:1px solid #617b9d;color:#fff;border-radius:7px;padding:10px 14px;cursor:pointer}.topnav button:hover,.gamehud button:hover{background:#47678d}.app{height:calc(100vh - 56px)}.game{height:calc(100vh - 56px);position:relative}.gamecanvas{width:100%;height:100%}.gamehud{position:absolute;z-index:2;top:20px;left:20px;width:min(390px,calc(100vw - 40px));padding:18px;background:#192333ed;border:1px solid #3e5472;border-radius:12px}.gamehud h2{font-size:16px;margin:0 0 8px}.gamehud p{font-size:14px}.choices{display:flex;flex-direction:column;gap:8px}
 
 .gamecanvas{position:relative;overflow:hidden;background:#77716b}.gamecanvas canvas{display:block}.gamevignette{position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse 69% 75% at 50% 51%,rgba(0,0,0,0) 0%,rgba(0,0,0,0) 37%,rgba(0,0,0,.025) 42%,rgba(0,0,0,.12) 49%,rgba(0,0,0,.30) 57%,rgba(0,0,0,.53) 66%,rgba(0,0,0,.76) 76%,rgba(0,0,0,.93) 88%,#000 100%)}.gamecontrols{position:absolute;z-index:2;right:22px;bottom:20px;background:rgba(17,24,36,.76);border:1px solid rgba(210,220,235,.22);border-radius:9px;padding:10px 14px;color:#f4f5f6;font-size:13px;pointer-events:none}@media(max-width:680px){.gamecontrols{right:10px;bottom:10px;font-size:11px}.gamehud{top:10px;left:10px;padding:12px}}
+
+/* Playtest HUD: keep the scene clear and move dialogue out of the view centre. */
+.game { background:#080a0e; height:calc(100dvh - 56px); min-height:375px }
+.gamehud { color:#f4ead9; background:#101317f2; border:1px solid #71654f; border-radius:4px; box-shadow:0 12px 30px #0007 }
+.briefing { width:min(290px,calc(100% - 20px)); padding:14px 16px }
+.game-kicker { font-size:10px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:#e9b978 }
+.gamehud h2 { margin:6px 0; font-weight:600 }
+.game-stats { font-size:12px; color:#c1b6a4 }
+.gamehud button,.talk-button { border-radius:4px; background:#202025; color:#f4ead9; border:1px solid #71654f; cursor:pointer }
+.gamehud button:hover,.talk-button:hover { background:#382f27 }
+.gamehud button:focus-visible,.talk-button:focus-visible { outline:2px solid #ffcf91; outline-offset:3px }
+.briefing button { margin-top:10px }
+.conversation { top:auto; bottom:70px; width:min(540px,calc(100% - 20px)); transform:translateX(-50%); left:50%; padding:16px }
+.conversation p { margin:7px 0 12px; font-size:16px }
+.choices button { text-align:left }
+.speaker-tag,.talk-button { white-space:nowrap; font-size:13px; padding:7px 10px }
+.speaker-tag { background:#131317eb; color:#f4ead9; border:1px solid #71654f; pointer-events:none }
+.talk-button { position:absolute; z-index:2; bottom:70px; left:50%; transform:translateX(-50%); padding:10px 16px }
+.game kbd { display:inline-block; color:#ffcf91; font-size:.86em; padding:1px 4px; border:1px solid #71654f; border-radius:3px }
+.game-fallback { color:#f4ead9; padding:11rem 1rem 1rem; text-align:center }
