@@ -5,6 +5,7 @@ import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Html, useAnimations, useGLTF } from '@react-three/drei';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import manifest from '../../data/assets.json';
+import { shadeOffice } from './officeShadow';
 
 type Phase = 'explore' | 'arrival' | 'resolved';
 type Asset = { id: string; file: string };
@@ -18,7 +19,7 @@ function Model({ id, position = [0, 0, 0], rotation = 0, animate = false, onClic
  id: string; position?: [number, number, number]; rotation?: number; animate?: boolean; onClick?: () => void;
 }) {
  const { scene, animations } = useGLTF(assetUrl(id));
- const model = useMemo(() => cloneSkeleton(scene), [scene]);
+ const model = useMemo(() => shadeOffice(cloneSkeleton(scene)), [scene]);
  const { actions } = useAnimations(animations, model);
  useEffect(() => {
   if (!animate) return;
@@ -43,7 +44,7 @@ function collides(x:number,z:number, people:Person[]) {
 const movementKeyNames = new Set(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright']);
 function Player({ paused, people }: { paused: boolean; people: Person[] }) {
  const { scene, animations } = useGLTF(assetUrl('char.sabri.001'));
- const model = useMemo(() => cloneSkeleton(scene), [scene]);
+ const model = useMemo(() => shadeOffice(cloneSkeleton(scene)), [scene]);
  const { actions } = useAnimations(animations, model);
  const ref = useRef<THREE.Group>(null);
  const walking = useRef(false);
@@ -96,26 +97,14 @@ function Player({ paused, people }: { paused: boolean; people: Person[] }) {
 }
 function ExtendedFloor() {
  const { scene } = useGLTF(assetUrl('env.floor.001'));
- const model = useMemo(() => {
-  const copy = scene.clone(true);
-  copy.traverse(object => {
-   if (!(object instanceof THREE.Mesh)) return;
-   const materials = Array.isArray(object.material) ? object.material : [object.material];
-   const updated = materials.map(material => {
-    const next = material.clone();
-    if (next instanceof THREE.MeshStandardMaterial && next.map) {
-     next.map = next.map.clone();
-     next.map.wrapS = THREE.RepeatWrapping;
-     next.map.wrapT = THREE.RepeatWrapping;
-     next.map.repeat.multiplyScalar(12);
-     next.map.needsUpdate = true;
-    }
-    return next;
-   });
-   object.material = Array.isArray(object.material) ? updated : updated[0];
-  });
-  return copy;
- }, [scene]);
+ const model = useMemo(() => shadeOffice(scene.clone(true), material => {
+  if (!(material instanceof THREE.MeshStandardMaterial) || !material.map) return;
+  material.map = material.map.clone();
+  material.map.wrapS = THREE.RepeatWrapping;
+  material.map.wrapT = THREE.RepeatWrapping;
+  material.map.repeat.multiplyScalar(12);
+  material.map.needsUpdate = true;
+ }), [scene]);
  return <group scale={[12,1,12]}><primitive object={model}/></group>;
 }
 
@@ -208,14 +197,13 @@ export default function Game() {
  return <div className="game">
   <div className="gamecanvas">
    <Canvas orthographic camera={{position:[8, 8, 10], zoom:65, near:0.1, far:100}} fallback={<p className="game-fallback">Para jugar, abrí SABRI en un navegador con WebGL habilitado.</p>}>
-    <color attach="background" args={['#10131a']}/>
+    <color attach="background" args={['#000000']}/>
     <ambientLight intensity={1.7}/><directionalLight position={[3,8,4]} intensity={2.2}/>
     <Suspense fallback={<Html center><span className="hint">Cargando oficina y personajes…</span></Html>}>
      <Office people={people} nearby={nearby} paused={!!speaker || phase==='resolved'}/>
     </Suspense>
     <OrbitControls makeDefault target={[0,.5,0]} enableRotate={false} enablePan={false} enableZoom zoomToCursor minZoom={35} maxZoom={170} enableDamping={false}/>
    </Canvas>
-   <div className="gamevignette" aria-hidden="true"/>
   </div>
   <section className="gamehud briefing" aria-label="Objetivo actual">
    <div className="game-kicker">OFICINA / TURNO {String(round).padStart(2,'0')}</div>
