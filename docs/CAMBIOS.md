@@ -10,3 +10,7 @@
 
 ## 16/12/2026 · Difuminado fijo
 - **La sombra queda anclada a la oficina, no a la pantalla:** empieza en el contorno interior del croquis, se desvanece hasta negro total en el exterior y no revela más piso al alejar el zoom. El mismo degradado afecta piso, muebles y personajes.
+
+## 18/12/2026 · Los planos del visitante
+- **Turno 2 con una decisión nueva:** Gastón vuelve con los planos sellados y hay que decidir dónde archivarlos. El turno 1 no cambia.
+- **PC interactiva:** la nota de Ricardo es opcional, da contexto para elegir y no suma puntos por sí sola. Los rótulos de proximidad no aparecen en negro total.
