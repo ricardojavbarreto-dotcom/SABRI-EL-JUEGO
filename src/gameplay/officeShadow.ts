@@ -9,6 +9,14 @@ export const OFFICE_SHADOW = {
  outer: 1.62,
 } as const;
 
+export function isInOfficeLight(x: number, z: number) {
+ const { right, depth, innerMetres, outer } = OFFICE_SHADOW;
+ return Math.hypot(
+  (x * right[0] + z * right[1]) / innerMetres[0],
+  (x * depth[0] + z * depth[1]) / innerMetres[1],
+ ) < outer;
+}
+
 function addShadow(material: Material) {
  material.onBeforeCompile = shader => {
   shader.vertexShader = 'varying vec2 officeGround;\n' + shader.vertexShader.replace(

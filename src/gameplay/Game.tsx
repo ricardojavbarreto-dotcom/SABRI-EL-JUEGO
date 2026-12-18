@@ -5,7 +5,7 @@ import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Html, useAnimations, useGLTF } from '@react-three/drei';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import manifest from '../../data/assets.json';
-import { shadeOffice } from './officeShadow';
+import { isInOfficeLight, shadeOffice } from './officeShadow';
 
 type Phase = 'explore' | 'arrival' | 'resolved';
 type Asset = { id: string; file: string };
@@ -108,7 +108,7 @@ function ExtendedFloor() {
  return <group scale={[12,1,12]}><primitive object={model}/></group>;
 }
 
-const options = [
+const firstVisit = [
  { text: 'Escucharlo y ofrecer una solución', reaction: 'El visitante se tranquiliza. ¡Encuentro resuelto!', points: 2 },
  { text: 'Pedirle que espere un momento', reaction: 'El visitante acepta esperar. Encuentro resuelto.', points: 1 },
  { text: 'Decirle que vuelva mañana', reaction: 'El visitante se retira molesto. Encuentro resuelto.', points: 0 }
@@ -123,6 +123,22 @@ const colleagues: Person[] = [
 ];
 const visitor: Person = { id: 'char.gaston.001', name: 'Gastón', position:[3.1,0,2.15], rotation:-1.4 };
 const withVisitor = [...colleagues, visitor];
+// The marker sits above a monitor in the existing desk cluster; the real desk still handles collision.
+const deskPc: Person = { id:'office.pc', name:'PC del escritorio', position:[0.65, 0, 0.65], rotation:0 };
+const PC_NOTE = 'Nota de Ricardo: los planos SELLADOS van al archivador A-02. B-07 es para borradores.';
+const secondVisit = [
+ {text:'Archivador A-02', points:2},
+ {text:'Archivador B-07', points:0},
+ {text:'Bandeja de entrada', points:1},
+];
+function turnTwoReaction(index: number, foundNote: boolean) {
+ if (index === 0) return foundNote ? 'La nota era correcta: los planos quedan archivados en A-02.' : 'Acertaste: A-02 es el archivador de los planos sellados.';
+ if (index === 1) return foundNote ? 'La nota decía A-02. Gastón encuentra los planos mezclados con borradores.' : 'Gastón encuentra los planos entre los borradores. Había una nota en la PC.';
+ return 'Gastón deja los planos a mano, pero siguen sin archivar.';
+}
+function interactionLabel(target: Person) {
+ return target.id === deskPc.id ? 'Revisar PC del escritorio' : 'Hablar con ' + target.name;
+}
 const lines: Record<string,string> = {
  'char.ricardo_uruguayo.001': 'Dejé los planos sobre la mesa. Si escuchás el timbre, hay alguien en la entrada.',
  'char.david.001': '¿Dejaste la luz del pasillo prendida? Desde acá juraría que vi pasar a alguien.',
@@ -134,6 +150,7 @@ function nearest(people: Person[]) {
  let result: Person | null = null;
  let distance = interactionRadius;
  for (const person of people) {
+  if (!isInOfficeLight(person.position[0], person.position[2])) continue;
   const next = Math.hypot(playerPosition.x - person.position[0], playerPosition.z - person.position[2]);
   if (next < distance) { distance = next; result = person; }
  }
@@ -145,8 +162,8 @@ function Office({ people, nearby, paused }: { people: Person[]; nearby: Person |
   <Player people={people} paused={paused}/>
   <Model id="env.desk_cluster.001"/>
   {people.map(person => <Model key={person.id} id={person.id} position={person.position} rotation={person.rotation} animate/>)}
-  {!paused && nearby && <Html position={[nearby.position[0], 2.05, nearby.position[2]]} center>
-   <span className="speaker-tag" aria-hidden="true"><kbd>E</kbd> {nearby.name}</span>
+  {!paused && nearby && <Html position={[nearby.position[0], nearby.id === deskPc.id ? 1.45 : 2.05, nearby.position[2]]} center>
+   <span className="speaker-tag" aria-hidden="true"><kbd>E</kbd> {nearby.id === deskPc.id ? "Revisar PC" : nearby.name}</span>
   </Html>}
  </group>;
 }
@@ -158,21 +175,26 @@ export default function Game() {
  const [score,setScore] = useState(0);
  const [round,setRound] = useState(1);
  const [reaction,setReaction] = useState('');
+ const [foundNote,setFoundNote] = useState(false);
+ const [session,setSession] = useState(0);
  const people = phase==='explore' ? colleagues : withVisitor;
+ const targets = useMemo(() => round === 2 ? [...people, deskPc] : people, [people,round]);
  const objective = phase==='arrival' ? 'Acercate a Gastón y hablale.'
   : phase==='resolved' ? 'Visita resuelta.'
+  : round===2 ? 'Atendé el timbre. Si querés, revisá la PC antes.'
   : met.length ? 'Atendé el timbre cuando estés listo.' : 'Acercate a alguien de la oficina y hablale.';
  useEffect(() => {
-  const update = () => setNearby(nearest(people));
+  const update = () => setNearby(nearest(targets));
   update();
   const timer = window.setInterval(update, 80);
   return () => window.clearInterval(timer);
- },[people]);
+ },[targets]);
  function talk() {
-  const target = nearest(people);
+  const target = nearest(targets);
   if (!target || speaker || phase==='resolved') return;
   setSpeaker(target);
-  if (target.id!==visitor.id) setMet(prev=>prev.includes(target.id) ? prev : [...prev,target.id]);
+  if (target.id===deskPc.id) setFoundNote(true);
+  else if (target.id!==visitor.id) setMet(prev=>prev.includes(target.id) ? prev : [...prev,target.id]);
  }
  useEffect(() => {
   const interact=(event:KeyboardEvent)=>{
@@ -186,13 +208,17 @@ export default function Game() {
   };
   window.addEventListener('keydown',interact);
   return ()=>window.removeEventListener('keydown',interact);
- },[people,phase,speaker]);
+ },[targets,phase,speaker]);
  function choose(index: number) {
-  const result = options[index];
-  setScore(s=>s+result.points); setReaction(result.reaction); setSpeaker(null); setPhase('resolved');
+  const points = (round === 1 ? firstVisit : secondVisit)[index].points;
+  setScore(s=>s+points);
+  setReaction(round === 1 ? firstVisit[index].reaction : turnTwoReaction(index, foundNote));
+  setSpeaker(null); setPhase('resolved');
  }
  function next() {
-  setRound(r=>r+1); setMet([]); setPhase('explore'); setReaction('');
+  if (round === 2) { setRound(1); setScore(0); setSession(v=>v+1); }
+  else setRound(2);
+  setFoundNote(false); setMet([]); setPhase('explore'); setReaction('');
  }
  return <div className="game">
   <div className="gamecanvas">
@@ -200,7 +226,7 @@ export default function Game() {
     <color attach="background" args={['#000000']}/>
     <ambientLight intensity={1.7}/><directionalLight position={[3,8,4]} intensity={2.2}/>
     <Suspense fallback={<Html center><span className="hint">Cargando oficina y personajes…</span></Html>}>
-     <Office people={people} nearby={nearby} paused={!!speaker || phase==='resolved'}/>
+     <Office key={session} people={people} nearby={nearby} paused={!!speaker || phase==='resolved'}/>
     </Suspense>
     <OrbitControls makeDefault target={[0,.5,0]} enableRotate={false} enablePan={false} enableZoom zoomToCursor minZoom={35} maxZoom={170} enableDamping={false}/>
    </Canvas>
@@ -209,16 +235,21 @@ export default function Game() {
    <div className="game-kicker">OFICINA / TURNO {String(round).padStart(2,'0')}</div>
    <h2 aria-live="polite">{objective}</h2>
    <div className="game-stats">{met.length}/{colleagues.length} colegas · {score} puntos</div>
-   {!speaker && phase==='explore' && met.length>0 && <button onClick={()=>setPhase('arrival')}>Atender el timbre</button>}
+   {!speaker && phase==='explore' && (met.length>0 || round===2) && <button onClick={()=>setPhase('arrival')}>Atender el timbre</button>}
   </section>
-  {!speaker && phase!=='resolved' && nearby && <button className="talk-button" onClick={talk}><kbd>E</kbd> Hablar con {nearby.name}</button>}
+  {!speaker && phase!=='resolved' && nearby && <button className="talk-button" onClick={talk}><kbd>E</kbd> {interactionLabel(nearby)}</button>}
   {(speaker || phase==='resolved') && <section className="gamehud conversation" aria-label="Conversación" aria-live="polite">
    <div className="game-kicker">{speaker?.name ?? 'VISITA'}</div>
    <p>{phase==='resolved' ? reaction : speaker?.id===visitor.id
-    ? 'Sabri, hay un visitante esperando y nadie encuentra sus planos. ¿Qué hacemos?'
-    : lines[speaker?.id ?? '']}</p>
-   {speaker?.id===visitor.id ? <div className="choices">{options.map((o,i)=><button key={o.text} onClick={()=>choose(i)}>{o.text}</button>)}</div>
-    : phase==='resolved' ? <button onClick={next}>Siguiente turno</button>
+    ? round === 1
+     ? 'Sabri, hay un visitante esperando y nadie encuentra sus planos. ¿Qué hacemos?'
+     : 'Sabri, aparecieron los planos sellados del visitante. ¿Dónde los dejamos?'
+    : speaker?.id===deskPc.id ? PC_NOTE
+    : round===2 && speaker?.id==='char.ricardo_uruguayo.001'
+     ? 'Dejé una nota en la PC por si aparecen los planos. Ahí dice dónde archivarlos.'
+     : lines[speaker?.id ?? '']}</p>
+   {speaker?.id===visitor.id ? <div className="choices">{(round === 1 ? firstVisit : secondVisit).map((o,i)=><button key={o.text} onClick={()=>choose(i)}>{o.text}</button>)}</div>
+    : phase==='resolved' ? <button onClick={next}>{round===1 ? "Siguiente turno" : "Volver a jugar"}</button>
     : <button onClick={()=>setSpeaker(null)}>Cerrar <kbd>E / Esc</kbd></button>}
   </section>}
   <div className="gamecontrols"><kbd>WASD</kbd> Mover · <kbd>E</kbd> Hablar · Rueda: zoom</div>
